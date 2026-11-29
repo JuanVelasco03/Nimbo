@@ -64,6 +64,7 @@ import urllib.parse
 import urllib.request
 
 from sesion import SesionBase, TOPE_PAGINA_S, _quitar_header
+import tunel_lista as tunel_lista_mod
 
 AGENTE = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
@@ -98,7 +99,8 @@ class SesionChaturbate(SesionBase):
         qs = urllib.parse.urlencode({"follow": "true", "offset": offset, "limit": limite})
         req = urllib.request.Request(ENDPOINT_ROOM_LIST + "?" + qs, headers=cabeceras)
         try:
-            with urllib.request.urlopen(req, timeout=TOPE_PAGINA_S) as r:
+            # SPEC 25: por el tunel si vpn_lista esta prendida.
+            with tunel_lista_mod.abrir(req, TOPE_PAGINA_S) as r:
                 cuerpo = r.read()
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):

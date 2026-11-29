@@ -137,6 +137,10 @@ DEFECTOS = {
     # "sitio".
     "sitio_chaturbate": "https://chaturbate.com",
     "chaturbate_activo": True,
+    # SPEC 25: Siguiendo, estado online, busqueda y miniaturas de los dos
+    # sitios salen por el proxy HTTP de wireproxy (M3U8_TUNEL), no por
+    # mitmdump. Sin tunel caen a directo + aviso. Ver nimbo	unel_lista.py.
+    "vpn_lista": True,
 }
 
 # Los archivos que tienen que estar en nucleo\scripts\ para poder arrancar

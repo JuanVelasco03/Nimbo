@@ -868,6 +868,24 @@ nuevo nunca se borra). El turno global lo toma el propio subproceso.
   vez de copiarlo. `buscar()` usa un endpoint no oficial descubierto
   mirando el tráfico del sitio: si cambia, devuelve `[]` y todo lo demás
   sigue andando.
+- **`tunel_lista.py`** (SPEC 25) es el transporte de todo lo que arma la
+  lista de modelos: Siguiendo (`sesion.py`/`sesion_chaturbate.py`), estado
+  online y búsqueda (`sitio.py`/`sitio_chaturbate.py`) y miniaturas
+  (`SitioBase.imagen`), de los dos sitios. Con `vpn_lista` prendida
+  (`config.json`, defecto `True`, conmutador en Ajustes) eso sale por el
+  proxy HTTP de wireproxy (`M3U8_TUNEL`) **directo desde Nimbo**, no por
+  mitmdump + `x-grab-tunel` como las `@vpn=`: ese camino solo tuneliza
+  `TUNEL_HOSTS` (chaturbate saldría directo), cae a directo en silencio si
+  el detector no tiene túnel (imposible avisar) y exige el detector vivo.
+  Sin túnel (motor parado, wireproxy caído) cae a directo, publica
+  `estado["vpn_lista"]` y `salud.py` levanta la alerta `vpn_lista`; tras un
+  fallo del túnel **abierto** (acepta y después corta o se cuelga) va
+  directo `COOLDOWN_FALLO_S` (60 s) sin reintentar; con el puerto cerrado no
+  hay cooldown (la sonda a loopback es instantánea), si no el primer
+  refresco tras arrancar el motor salía directo con el túnel ya arriba. Apagada,
+  `sitio.py` vuelve exactamente a `_abridor(vpn)` de siempre. El núcleo
+  solo ganó `chaturbate.py:pedir/consultar_estado(..., abrir=None)`: el
+  grabador no lo pasa y con `None` es `urlopen` como antes.
 - **`grabaciones.py`** borra siempre a la **Papelera** (`SHFileOperationW`
   vía ctypes), nunca `os.remove`: son horas de grabación. Las duraciones
   salen del nombre del archivo cuando se puede, y si no de un `ffmpeg -i`

@@ -21,6 +21,9 @@ la salvedad es "sin cuenta", no "nunca").
 Sin VPN: chaturbate no pasa por el proxy de grabacion (fuera de alcance,
 SPEC 18), asi que estado()/imagen() de aca nunca reciben vpn=True -- a
 diferencia de Sitio, que sí lo necesita para las modelos marcadas @vpn=.
+Excepcion acotada (SPEC 25): con vpn_lista prendida, estado()/buscar()/
+imagen() salen por el tunel via nimbo\\tunel_lista.py -- solo la lista,
+el grabador de chaturbate sigue sin VPN.
 """
 import json
 import sys
@@ -32,6 +35,7 @@ import urllib.request
 from sitio import SitioBase, CACHE_BUSQUEDA_SEGUNDOS, MIN_CONSULTA
 from sesion import _quitar_header
 import sesion_chaturbate as sesion_chaturbate_mod
+import tunel_lista as tunel_lista_mod
 
 _chaturbate_cache = {}
 
@@ -67,7 +71,10 @@ class Chaturbate(SitioBase):
         """-> {"estado": "public"/"?"/"http_..."/"error:...", "id": str|None}.
         Mismo shape que Sitio.estado (sin "vpn": chaturbate no lo usa)."""
         cb = _chaturbate(self.ajustes.scripts)
-        info = cb.consultar_estado(nombre)
+        # SPEC 25: la consulta de la lista sale por el tunel (tunel_lista
+        # decide segun vpn_lista; apagada, es urlopen como siempre). El
+        # grabador de chaturbate llama consultar_estado SIN abrir.
+        info = cb.consultar_estado(nombre, abrir=tunel_lista_mod.abrir)
         return {"estado": info["estado"], "id": info["id"]}
 
     def estado_cacheado(self, nombre: str) -> dict:
@@ -124,8 +131,8 @@ class Chaturbate(SitioBase):
         qs = urllib.parse.urlencode({"keywords": consulta, "offset": 0, "limit": limite})
         url = sesion_chaturbate_mod.ENDPOINT_ROOM_LIST + "?" + qs
         try:
-            with urllib.request.urlopen(
-                    urllib.request.Request(url, headers=cabeceras), timeout=10.0) as r:
+            with tunel_lista_mod.abrir(
+                    urllib.request.Request(url, headers=cabeceras), 10.0) as r:
                 obj = json.loads(r.read())
             resultados = sesion_obj._normalizar_modelos(obj)[:limite]
         except (urllib.error.URLError, urllib.error.HTTPError, OSError,

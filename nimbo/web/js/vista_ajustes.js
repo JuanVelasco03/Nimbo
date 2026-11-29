@@ -129,6 +129,10 @@ const PREFERENCIAS = [
     ayuda: "Prende el quinto proceso que graba las modelos marcadas en la seccion "
       + "Chaturbate de \"Modelos\". Apagado, esa seccion sigue mostrando favoritas y "
       + "estado online, pero nada se graba de verdad." },
+  { clave: "vpn_lista", etiqueta: "Pedir la lista de modelos por la VPN",
+    ayuda: "Siguiendo, el estado online, la busqueda y las miniaturas de los dos "
+      + "sitios salen por el tunel de la VPN. Si el tunel no esta (motor parado o "
+      + "caido) se piden directo y aparece un aviso." },
 ];
 
 // Una fila de conmutador identica en preferencias/notificaciones/

@@ -1,6 +1,6 @@
 # SPEC 25 — La lista de modelos siempre por la VPN
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 16 (avisos de salud), SPEC 18 (segundo sitio, chaturbate),
 > SPEC 21 (login chaturbate)
 > **Fecha:** 2026-11-29
@@ -201,6 +201,10 @@ Solo si `activa and por_tunel is False`.
   Nimbo: una sola copia del protocolo; el defecto deja al grabador idéntico.
 - **Fallback por pedido con cooldown de 60 s**, no sonda periódica: sin pedidos no hay
   nada que vigilar, y el cooldown evita pagar el timeout del túnel en cada pedido.
+  **Corregido en la prueba real:** el cooldown aplica solo cuando el túnel acepta la
+  conexión y después falla/se cuelga. Con el puerto cerrado (sonda rechazada) no hay
+  cooldown: la sonda es instantánea y, con cooldown, el primer "Actualizar" de Siguiendo
+  después de arrancar el motor salía directo con el túnel ya arriba (sin geobloqueadas).
 
 ---
 

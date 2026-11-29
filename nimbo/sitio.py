@@ -34,6 +34,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import tunel_lista as tunel_lista_mod
+
 AGENTE = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
 
@@ -153,13 +155,14 @@ class SitioBase:
     # -- transporte ---------------------------------------------------
 
     def _abridor(self, vpn: bool):
-        # El proxy de grabacion solo hace falta para las de @vpn=: es el
-        # unico sitio donde existe el enrutado hacia el tunel de wireproxy
-        # (lo hace el detector al ver la cabecera x-grab-tunel). Para el
-        # resto, el sitio es publico y conviene ir directo: asi la busqueda
-        # funciona aunque el motor todavia no este arrancado. chaturbate
-        # nunca pasa vpn=True (fuera de alcance, SPEC 18): no pasa por el
-        # proxy de grabacion, asi que @vpn= no le aplica.
+        # Con vpn_lista APAGADA (SPEC 25) este es el unico transporte: el
+        # proxy de grabacion solo hace falta para las de @vpn=, porque es
+        # donde existe el enrutado hacia el tunel de wireproxy (lo hace el
+        # detector al ver la cabecera x-grab-tunel). Para el resto, el
+        # sitio es publico y conviene ir directo: asi la busqueda funciona
+        # aunque el motor todavia no este arrancado. chaturbate nunca pasa
+        # vpn=True (SPEC 18): no pasa por el proxy de grabacion. Con
+        # vpn_lista PRENDIDA no se usa: ver _abrir() y tunel_lista.py.
         handlers = []
         if vpn:
             proxy = self.ajustes["proxy"]
@@ -170,12 +173,21 @@ class SitioBase:
         handlers.append(urllib.request.HTTPSHandler(context=_CONTEXTO_SSL))
         return urllib.request.build_opener(*handlers)
 
-    def _pedir(self, url, vpn=False, tope=10):
-        sup = _supervisor(self.ajustes.scripts)
-        req = urllib.request.Request(url, headers=dict(CABECERAS_NAVEGADOR))
+    def _abrir(self, req, vpn, tope):
+        """SPEC 25: con vpn_lista prendida TODO pedido (no solo los de
+        @vpn=) sale por el proxy HTTP de wireproxy, directo desde Nimbo y
+        sin cabecera (no pasa por mitmdump), con caida a directo + aviso
+        si el tunel no esta. Apagada, lo de siempre."""
+        if self.ajustes["vpn_lista"]:
+            return tunel_lista_mod.abrir(req, tope, contexto=_CONTEXTO_SSL)
         if vpn:
+            sup = _supervisor(self.ajustes.scripts)
             req.add_header(sup.CABECERA_TUNEL, "1")
-        with self._abridor(vpn).open(req, timeout=tope) as r:
+        return self._abridor(vpn).open(req, timeout=tope)
+
+    def _pedir(self, url, vpn=False, tope=10):
+        req = urllib.request.Request(url, headers=dict(CABECERAS_NAVEGADOR))
+        with self._abrir(req, vpn, tope) as r:
             return r.status, r.read()
 
     # -- miniaturas (proxy de imagen) --------------------------------------
@@ -212,7 +224,7 @@ class SitioBase:
         # TOPE_IMAGEN segundos, y adentro del lock serializaria a todos
         # los hilos del pool que esten sirviendo miniaturas.
         try:
-            with self._abridor(vpn).open(req, timeout=TOPE_IMAGEN) as r:
+            with self._abrir(req, vpn, TOPE_IMAGEN) as r:
                 if r.status == 200:
                     resultado = (r.headers.get("Content-Type", "image/jpeg"),
                                   r.read())

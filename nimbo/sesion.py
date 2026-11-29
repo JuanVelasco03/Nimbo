@@ -55,6 +55,8 @@ import urllib.request
 from ctypes import wintypes
 from urllib.parse import urlencode, urlsplit
 
+import tunel_lista as tunel_lista_mod
+
 # Encabezado que distingue el formato cifrado del JSON en claro de antes
 # de este cambio (SPEC 09) -- leer() lo usa para elegir entre los tres
 # casos del modelo de datos sin adivinar por el contenido.
@@ -402,7 +404,9 @@ class Sesion(SesionBase):
         url = sitio + "/api/front/models/favorites?" + qs
         req = urllib.request.Request(url, headers=cabeceras)
         try:
-            with urllib.request.urlopen(req, timeout=TOPE_PAGINA_S) as r:
+            # SPEC 25: por el tunel de la VPN si vpn_lista esta prendida
+            # (con caida a directo); apagada, igual que urlopen().
+            with tunel_lista_mod.abrir(req, TOPE_PAGINA_S) as r:
                 cuerpo = json.loads(r.read().decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):

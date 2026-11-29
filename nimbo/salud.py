@@ -105,6 +105,21 @@ def _alerta_pendientes(estado: dict) -> dict | None:
     }
 
 
+def _alerta_vpn_lista(estado: dict) -> dict | None:
+    """SPEC 25: vpn_lista prendida pero la lista de modelos salio directo
+    porque el tunel no estaba (motor parado, wireproxy caido, M3U8_TUNEL
+    vacio). Se apaga sola cuando un pedido vuelve a salir por el tunel."""
+    v = estado.get("vpn_lista") or {}
+    if not v.get("activa") or v.get("por_tunel") is not False:
+        return None
+    return {
+        "clave": "vpn_lista", "tipo": "vpn", "nivel": "aviso",
+        "titulo": "La lista de modelos sale sin VPN",
+        "texto": "%s: se pide directo hasta que el tunel vuelva"
+                 % (v.get("motivo") or "tunel no disponible"),
+    }
+
+
 def evaluar(estado: dict, ajustes) -> list:
     """-> lista de alertas vigentes (ver estado["salud"] en el spec)."""
     alertas = _alertas_disco(estado, ajustes)
@@ -117,6 +132,9 @@ def evaluar(estado: dict, ajustes) -> list:
     pendientes = _alerta_pendientes(estado)
     if pendientes:
         alertas.append(pendientes)
+    vpn_lista = _alerta_vpn_lista(estado)
+    if vpn_lista:
+        alertas.append(vpn_lista)
     return alertas
 
 

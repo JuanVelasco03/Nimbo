@@ -87,10 +87,13 @@ class ErrorRed(ErrorChaturbate):
 # HTTP minimo (solo libreria estandar). Chaturbate queda FUERA del proxy de
 # grabacion a proposito (SPEC 18, fuera de alcance: VPN/tunel para el sitio
 # nuevo no pasa por GRAB_PROXY) -- por eso, a diferencia de mouflon.pedir,
-# esto no tiene parametro "por_tunel".
+# esto no tiene parametro "por_tunel". Lo que si tiene (SPEC 25) es "abrir":
+# un callable abrir(req, timeout) que Nimbo pasa para que SU consulta de
+# estado (la lista de modelos) salga por el tunel; el grabador nunca lo pasa
+# y con None esto es exactamente urlopen, como siempre.
 # --------------------------------------------------------------------------
 
-def pedir(url: str, cabeceras: dict = None, timeout: float = 15.0):
+def pedir(url: str, cabeceras: dict = None, timeout: float = 15.0, abrir=None):
     """GET pelado. -> (status, url_final, cuerpo_bytes).
 
     Nunca lanza por un status de error HTTP (se interpreta aparte, como en
@@ -102,7 +105,8 @@ def pedir(url: str, cabeceras: dict = None, timeout: float = 15.0):
         todas.update(cabeceras)
     req = urllib.request.Request(url, headers=todas)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        abridor = abrir or urllib.request.urlopen
+        with abridor(req, timeout) as resp:
             return resp.status, resp.geturl(), resp.read()
     except urllib.error.HTTPError as e:
         return e.code, e.geturl() if hasattr(e, "geturl") else url, e.read()
@@ -113,7 +117,7 @@ def pedir(url: str, cabeceras: dict = None, timeout: float = 15.0):
 # chatvideocontext da las dos cosas en un solo pedido)
 # --------------------------------------------------------------------------
 
-def consultar_estado(nombre: str, timeout: float = 15.0) -> dict:
+def consultar_estado(nombre: str, timeout: float = 15.0, abrir=None) -> dict:
     """-> {"estado", "id", "hls_source", "espectadores", "crudo"}.
 
     "estado" es "public"/"?"/"http_NNN"/"error:TipoDeExcepcion" (ver
@@ -121,10 +125,10 @@ def consultar_estado(nombre: str, timeout: float = 15.0) -> dict:
     (broadcaster_uid/room_uid) o None si la respuesta no lo trajo. Nunca
     lanza: una sala que no existe o un pedido que falla da
     estado="http_404"/"error:...", igual de inerte para el llamador que
-    "no esta en vivo"."""
+    "no esta en vivo". "abrir": ver pedir() (SPEC 25, solo lo pasa Nimbo)."""
     url = "%s/api/chatvideocontext/%s/" % (SITIO, nombre)
     try:
-        status, _, cuerpo = pedir(url, timeout=timeout)
+        status, _, cuerpo = pedir(url, timeout=timeout, abrir=abrir)
     except (urllib.error.URLError, OSError, TimeoutError) as e:
         return {"estado": "error:%s" % type(e).__name__, "id": None,
                 "hls_source": "", "espectadores": None, "crudo": {}}

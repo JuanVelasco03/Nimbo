@@ -80,6 +80,7 @@ import sesion as sesion_mod
 import sesion_chaturbate as sesion_chaturbate_mod
 import sitio as sitio_mod
 import sitio_chaturbate as sitio_chaturbate_mod
+import tunel_lista as tunel_lista_mod
 import union_pendiente as union_pendiente_mod
 import version as version_mod
 import vivo as vivo_mod
@@ -251,6 +252,14 @@ class Aplicacion:
         # corutina solo porque es local a ella).
         self.cupo_imagen = asyncio.Semaphore(CUPO_IMAGEN)
         self.motor = motor_mod.Motor(ajustes, en_evento=self._en_evento)
+        # SPEC 25: transporte de la lista de modelos por el tunel. El
+        # motor dice si el detector (dueno del tunel) vive, para el motivo
+        # del aviso, y cada transicion tunel<->directo deja una linea en
+        # eventos_motor.jsonl (nunca una por pedido).
+        tunel_lista_mod.configurar(
+            ajustes, detector_vivo=self.motor.detector_vivo,
+            registrar=lambda nivel, mensaje: self.motor._persistir(
+                nivel, "vpn_lista", mensaje))
         self.conexiones = set()     # de _Conexion, solo se toca desde el loop
         self.loop = None
         self.estado = {}            # cache completa, la ve /api/estado y
@@ -385,6 +394,7 @@ class Aplicacion:
             "vivo": vivo_mod.sesiones_vivas(self.ajustes.streams, detector),
             "limpieza": self.ultima_limpieza,
             "login": self.login,
+            "vpn_lista": tunel_lista_mod.estado(),
         }
         base["salud"] = salud_mod.evaluar(base, self.ajustes)
         _agregar_alerta_actualizacion(self, base["salud"])
@@ -598,6 +608,11 @@ async def _bucle_estado(app):
 
             if app.login != app.estado.get("login"):
                 delta["login"] = app.login
+
+            # SPEC 25: sin I/O (un lock y un dict), se puede leer del loop.
+            vpn_lista = tunel_lista_mod.estado()
+            if vpn_lista != app.estado.get("vpn_lista"):
+                delta["vpn_lista"] = vpn_lista
 
             if detector_cambio or "lista" in delta:
                 detector_para_vivo = detector if detector_cambio else app.estado.get("detector")
@@ -1458,6 +1473,7 @@ async def _manejar_get(app, ruta, qs, cabeceras, writer):
             "notif_rendido": a["notif_rendido"], "notif_degradado": a["notif_degradado"],
             "notif_disco": a["notif_disco"], "notif_licencia": a["notif_licencia"],
             "chaturbate_activo": a["chaturbate_activo"],
+            "vpn_lista": a["vpn_lista"],
         })
     elif ruta == "/api/salud":
         # Fuera del delta de 1 Hz a proposito (ver salud.canario): KEY_MAP
@@ -1714,7 +1730,8 @@ async def _despachar_post(app, ruta, cuerpo):
         if clave not in ("arrancar_al_abrir", "bandeja", "ver_navegador",
                           "parar_por_disco", "notif_rendido", "notif_degradado",
                           "notif_disco", "notif_licencia", "acceso_lan",
-                          "buscar_actualizaciones", "chaturbate_activo"):
+                          "buscar_actualizaciones", "chaturbate_activo",
+                          "vpn_lista"):
             return 400, {"error": "preferencia desconocida"}
         app.ajustes[clave] = bool(cuerpo["valor"])
         await app.a_hilo(app.ajustes.guardar)
