@@ -73,6 +73,8 @@ AGENTE = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 # endpoint para seguidas (follow=true) y para el buscador (keywords=...,
 # ver sitio_chaturbate.Chaturbate.buscar).
 ENDPOINT_ROOM_LIST = "https://chaturbate.com/api/ts/roomlist/room-list/"
+# Pagina que exige login: sirve de sonda de sesion viva (ver _pedir_pagina).
+URL_SEGUIDAS = "https://chaturbate.com/followed-cams/"
 
 
 class SesionChaturbate(SesionBase):
@@ -123,9 +125,34 @@ class SesionChaturbate(SesionBase):
             return {"autenticado": True, "error": "forma de respuesta inesperada",
                      "modelos": [], "total": None}
 
+        # Con la sesion vencida room-list NO da 401: ignora follow=true y
+        # devuelve el catalogo entero (200 + JSON, total_count ~5000 --
+        # medido 2026-11-30), que se pintaba como "seguidas online". El
+        # unico chequeo confiable es una pagina que exija login: con cookie
+        # muerta /followed-cams/ redirige a /auth/login/. Solo en la primera
+        # pagina (una vez por refresco) y sin leer el cuerpo.
+        if offset == 0 and not self._logueado(cabeceras):
+            return {"autenticado": False, "error": "sesion caducada",
+                     "modelos": [], "total": None}
+
         return {"autenticado": True, "error": None,
                  "modelos": self._normalizar_modelos(obj),
                  "total": obj.get("total_count")}
+
+    def _logueado(self, cabeceras: dict) -> bool:
+        """False solo si /followed-cams/ termina en /auth/login/. Ante un
+        fallo de red da True: mejor una lista dudosa que borrar una sesion
+        buena por un corte."""
+        cab = dict(cabeceras)
+        cab.pop("X-Requested-With", None)
+        req = urllib.request.Request(URL_SEGUIDAS, headers=cab)
+        try:
+            with tunel_lista_mod.abrir(req, TOPE_PAGINA_S) as r:
+                return "/auth/login" not in r.geturl()
+        except urllib.error.HTTPError as e:
+            return e.code not in (401, 403)
+        except (urllib.error.URLError, OSError, TimeoutError):
+            return True
 
     def _normalizar_modelos(self, obj) -> list:
         """obj es la respuesta de ENDPOINT_ROOM_LIST entera

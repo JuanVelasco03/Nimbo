@@ -106,7 +106,9 @@ def pedir(url: str, cabeceras: dict = None, timeout: float = 15.0, abrir=None):
     req = urllib.request.Request(url, headers=todas)
     try:
         abridor = abrir or urllib.request.urlopen
-        with abridor(req, timeout) as resp:
+        # timeout por NOMBRE: el 2do posicional de urlopen es data, y un
+        # float ahi lo convierte en POST con cuerpo invalido (TypeError).
+        with abridor(req, timeout=timeout) as resp:
             return resp.status, resp.geturl(), resp.read()
     except urllib.error.HTTPError as e:
         return e.code, e.geturl() if hasattr(e, "geturl") else url, e.read()

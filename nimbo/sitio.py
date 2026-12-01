@@ -179,7 +179,12 @@ class SitioBase:
         sin cabecera (no pasa por mitmdump), con caida a directo + aviso
         si el tunel no esta. Apagada, lo de siempre."""
         if self.ajustes["vpn_lista"]:
-            return tunel_lista_mod.abrir(req, tope, contexto=_CONTEXTO_SSL)
+            # Contexto None = verificacion TLS normal: por wireproxy el TLS
+            # va de punta a punta con el certificado real (no hay mitmproxy
+            # en el medio), y _CONTEXTO_SSL (CERT_NONE) dejaria que el
+            # servidor de la VPN -- muchas veces uno gratis -- se haga pasar
+            # por el sitio. CERT_NONE queda solo para el camino de mitmdump.
+            return tunel_lista_mod.abrir(req, tope)
         if vpn:
             sup = _supervisor(self.ajustes.scripts)
             req.add_header(sup.CABECERA_TUNEL, "1")
